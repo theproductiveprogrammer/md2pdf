@@ -180,7 +180,10 @@ async function renderDoc() {
 async function prerenderOthers(gen: number) {
   for (const t of THEMES) {
     if (t.id === state.theme.id) continue;
-    await new Promise((r) => requestIdleCallback(r, { timeout: 2000 }));
+    await new Promise<void>((r) => {
+      if (typeof requestIdleCallback === "function") requestIdleCallback(() => r(), { timeout: 2000 });
+      else setTimeout(r, 0); // Safari: yield between renders even without idle callbacks.
+    });
     if (gen !== generation) return;
     await pool.render(t.id, state.htmlFor(t));
   }
