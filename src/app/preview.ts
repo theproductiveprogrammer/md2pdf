@@ -154,16 +154,21 @@ export class PreviewPool {
   }
 }
 
-// The problem is a frame revealed after Paged.js grows the document can be drawn at full height while Chrome still treats its
-// scroller as not scrollable: trackpad and arrow keys do nothing until something (like flipping tabs) refreshes it.
-// The way we solve this is to force layout and move the scroll position one pixel and back, which makes Chrome rebuild it.
+// The problem is a freshly revealed frame can look complete while Safari still treats it as not scrollable.
+// The way we solve this is to resize its viewport by one pixel and back, forcing inner layout to refresh its scrolling state.
+// Keep the scroll nudge too: it fixes the initial-load case in Chrome. Everything is restored before the next paint.
 function nudgeScroller(frame: HTMLIFrameElement) {
   const w = frame.contentWindow;
   if (!w) return;
-  void frame.offsetHeight;
+  const x = w.scrollX;
   const y = w.scrollY;
-  w.scrollTo(0, y + 1);
-  w.scrollTo(0, y);
+  const height = frame.style.height;
+  frame.style.height = `${Math.max(0, frame.clientHeight - 1)}px`;
+  void w.document.documentElement.offsetHeight;
+  frame.style.height = height;
+  void frame.offsetHeight;
+  w.scrollTo(x, y + 1);
+  w.scrollTo(x, y);
 }
 
 // The problem is the preview frame borrows the app's address, so letting a link navigate it loads a second copy of the app
